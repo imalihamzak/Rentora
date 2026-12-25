@@ -7,8 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -19,3 +19,29 @@ jobs:
       - run: npm run verify
       - if: always()
         run: docker compose down
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check the lockfile and preview recommended upgrades
+        run: |
+          if npm audit --audit-level=high --json > "$RUNNER_TEMP/audit.json"; then
+            echo "No high or critical advisories"
+            exit 0
+          fi
+          node -e "const report = require(process.env.RUNNER_TEMP + '/audit.json'); for (const item of Object.values(report.vulnerabilities)) console.log(item.name, item.severity, item.fixAvailable)"
+          # Generate a patch for review in an isolated directory. Never run package scripts.
+          work=$(mktemp -d)
+          cp --parents package*.json apps/*/package.json packages/*/package.json "$work"
+          cd "$work"
+          cp package.json package.before
+          cp package-lock.json lock.before
+          npm audit fix --package-lock-only --force --ignore-scripts --no-fund > "$RUNNER_TEMP/review.txt" || true
+          diff -u package.before package.json || true
+          diff -u lock.before package-lock.json || true
