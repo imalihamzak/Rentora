@@ -1,0 +1,98 @@
+import { test, expect } from '@playwright/test'
+
+test('Try a rental guides all six roles through clean and disputed returns', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
+  })
+  const guide = page.getByRole('region', { name: 'Rental tour' })
+  const step = (name: string) => guide.getByRole('button', { name, exact: true }).click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
+  const click = (name: string) => button(name).click()
+  const acknowledge = (customer = false) =>
+    page
+      .getByRole('checkbox', {
+        name: customer ? 'Customer acknowledged the recorded condition' : 'I confirm the recorded inspection',
+      })
+      .check()
+  const submitDecision = async (name: string, reason: string) => {
+    await page.locator('form input[name=reason]').fill(reason)
+    await page.locator('form').getByRole('button', { name, exact: true }).click()
+  }
+
+  // Use the controls that a prospective customer would use, including each
+  // server-backed role switch. No API calls to set up or advance the rental.
+  await page.goto('/demo')
+  await page.locator('.rt-walkthrough').getByRole('button', { name: 'Try a rental' }).click()
+  await expect(page.getByText('1.8-ton Mini Excavator', { exact: true }).first()).toBeVisible()
+  await step('Open Canyon')
+  await click('Reserve now')
+  await page.getByLabel(/I agree to/).check()
+  await click('Pay and reserve')
+  await page.waitForURL('**/bookings/*')
+  const clean = page.url().split('/').pop()!
+  await expect(guide).toContainText(clean)
+  await step('Prepare unit')
+  await click('Prepare machine')
+  await acknowledge()
+  await click('Save inspection & mark ready')
+  await page.locator('form').getByRole('button', { name: 'Assign driver', exact: true }).click()
+  await step('Advance to delivery')
+  await step('Open stop')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await click('Accept stop')
+  await click('Start route')
+  await click('Mark arrived')
+  await step('Renter code')
+  const code = await page.locator('.st-key strong').innerText()
+  expect(code).toMatch(/^\d{6}$/)
+  await step('Open stop')
+  await click('Verify handover')
+  await page.getByPlaceholder('6 digits').fill(code)
+  await acknowledge(true)
+  await click('Complete handover')
+  await step('Acknowledge')
+  await click('Confirm receipt')
+  await step('Advance to collection')
+  await step('Collect unit')
+  await click('Start collection')
+  await click('Record collection')
+  await acknowledge(true)
+  await click('Confirm collection')
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await step('Inspect return')
+  await page.locator('.op-btn').filter({ hasText: 'Inspect return' }).first().click()
+  await acknowledge()
+  await click('Clear return')
+  await step('View earnings')
+  await click('Run payout')
+  await page.locator('form').getByRole('button', { name: 'Run payout' }).click()
+  await step('View receipt')
+  await expect(page.getByText('Final cost').first()).toContainText('$440.00')
+  await click('Write a review')
+  await page.locator('textarea').first().fill('Reliable delivery and easy return.')
+  await click('Submit review')
+
+  await step('Damage case')
+  await page.locator('.op-btn').filter({ hasText: 'Inspect return' }).first().click()
+  await acknowledge()
+  await click('Submit damage claim')
+  await step('Challenge claim')
+  await page.locator('textarea').first().fill('Damage predated this job.')
+  await click('Challenge claim')
+  await step('Review evidence')
+  await click('Recommend resolution')
+  await submitDecision('Recommend resolution', 'Adjust for preexisting marks and wear.')
+  await step('Resolve claim')
+  await page.locator('.op-btn').filter({ hasText: 'Resolve claim' }).first().click()
+  await submitDecision('Resolve claim', 'Approve the supported repair amount.')
+  await step('Final receipt')
+  await expect(page.getByText('Final cost').first()).toContainText('$515.00')
+  await expect(page.getByText('Deposit released').first()).toContainText('$225.00')
+  expect(page.url().split('/').pop()).not.toBe(clean)
+  await expect(guide).toContainText('Tour complete')
+  expect(errors).toEqual([])
+})

@@ -1,0 +1,10 @@
+.env
+.data
+node_modules
+**/node_modules
+dist
+**/dist
+test-results
+playwright-report
+.git
+docs/screenshots
