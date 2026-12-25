@@ -1,0 +1,22 @@
+# Local settings, credentials and runtime data
+.*
+!.gitignore
+!.github/
+!.env.example
+*.log
+*.pem
+*.key
+*.pfx
+*.sqlite*
+uploads/
+
+# Dependencies and test output
+node_modules/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Operating system files
+Thumbs.db
+Desktop.ini
