@@ -409,7 +409,7 @@ export function createApp() {
   })
   api.use((_req, _res) => check(false, 'Route not found.', 404))
   app.use(express.static('apps/web/dist'))
-  app.get('/{*splat}', (_req, res) => res.sendFile(resolve('apps/web/dist/index.html')))
+  app.get('/{*splat}', (_req, res) => res.sendFile('index.html', { root: resolve('apps/web/dist') }))
   app.use((e: any, _req: any, res: any, _next: any) => {
     const status =
       e instanceof z.ZodError || e instanceof multer.MulterError
